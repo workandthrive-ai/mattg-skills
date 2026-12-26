@@ -6,7 +6,8 @@ The plugin has no version numbers. Every commit on `main` is a release.
 
 - The review brief no longer says to fix everything the review finds. The session fixes what the
   checks found, and a finding that names a wrong result, a missing requirement or a broken written
-  rule. It lists the others and leaves the code alone.
+  rule. It lists the others and leaves the code alone. The review of a whole spec sends its fix
+  worker by the same rule.
 
 ## 2026-12-14
 
