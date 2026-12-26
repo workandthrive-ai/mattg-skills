@@ -38,8 +38,10 @@ not exist, search a second way.
 ## Work
 
 1. Read the issue, its comments and `git diff [[FILL: review base]]...HEAD`.
-2. Run `/mattpocock-skills:code-review` against `[[FILL: review base]]`. Fix what it finds and what
-   the checks found, with a test first for any change of behaviour.
+2. Run `/mattpocock-skills:code-review` against `[[FILL: review base]]`. Fix what the checks
+   found, and each review finding that names a wrong result a consumer would see, a requirement of
+   the ticket that is missing, or a written rule that is broken. Write a test first for any change
+   of behaviour. List every other finding in one line each and leave the code alone.
 3. When you changed code the ticket's mutation covers, apply the mutation again, keep the failing
    run and undo it.
 4. Commit each fix with a Conventional Commits subject.
