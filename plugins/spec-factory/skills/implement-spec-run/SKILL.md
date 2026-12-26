@@ -78,11 +78,13 @@ ticket has landed or has a named blocker commented on its issue.
 3. Run `/mattpocock-skills:code-review` against `origin/<default>`. This is the only review a
    routine ticket gets. Run it on a sensitive-tier worker when the diff touches anything
    sensitive.
-4. Send every in-scope finding to one fix worker, `spec-<spec>-fix` on `feat/<spec-slug>-fix`, with
-   no `--prompt`. Land it with `-`, then run the gate again.
+4. Send one fix worker, `spec-<spec>-fix` on `feat/<spec-slug>-fix` with no `--prompt`, each
+   in-scope finding that names a wrong result a consumer would see, a requirement of the spec that
+   is missing, or a written rule that is broken. Land it with `-`, then run the gate again. With no
+   such finding, launch no fix worker. List every other finding in one line each in your report.
 
 A run worker with no ticket has no issue to comment on, so read its final message before landing
-it. Done when the gate passes on the integration tip and the review has no open in-scope finding.
+it. Done when the gate passes on the integration tip and no finding that step 4 sends is still open.
 
 ## 7. Open the PR
 
