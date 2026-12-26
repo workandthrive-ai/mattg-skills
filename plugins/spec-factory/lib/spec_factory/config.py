@@ -41,6 +41,9 @@ class Config:
     checks: list = field(default_factory=list)
     evidence: list = field(default_factory=list)
     stacks: dict = field(default_factory=dict)
+    drain_coordinators: int = 3
+    drain_serial: list = field(default_factory=list)
+    drain_usage_limit: int = 85
 
 
 def _bad(message):
@@ -68,6 +71,13 @@ def _string(value, name):
     return value
 
 
+def _count(value, name, most=None):
+    if (not isinstance(value, int) or isinstance(value, bool) or value < 1
+            or (most and value > most)):
+        raise _bad(f"{name} must be a whole number from 1" + (f" to {most}" if most else ""))
+    return value
+
+
 def _regex(pattern, name):
     try:
         return re.compile(pattern, re.IGNORECASE | re.MULTILINE)
@@ -85,7 +95,7 @@ def parse(text):
     except tomllib.TOMLDecodeError as error:
         raise _bad(str(error)) from None
     _table(data, "", {"gate", "worktree", "sensitive", "review", "integration", "verify",
-                      "evidence", "stacks", "shell"})
+                      "evidence", "stacks", "shell", "drain"})
 
     gate = _table(data.get("gate", {}), "gate", {"commands", "when"})
     commands = _strings(gate.get("commands", []), "gate.commands")
@@ -152,17 +162,27 @@ def parse(text):
             _string(entry.get("comment_must_include"), "evidence.comment_must_include"),
         ))
 
+    drain = _table(data.get("drain", {}), "drain", {"coordinators", "serial", "usage_limit"})
+    config.drain_coordinators = _count(drain.get("coordinators", 3), "drain.coordinators")
+    config.drain_serial = _strings(drain.get("serial", []), "drain.serial")
+    config.drain_usage_limit = _count(drain.get("usage_limit", 85), "drain.usage_limit", 100)
+
     stacks = data.get("stacks", {})
     if not isinstance(stacks, dict):
         raise _bad("stacks must be a table")
     for name, entry in stacks.items():
-        _table(entry, f"stacks.{name}", {"running", "down", "mcp_config"})
+        _table(entry, f"stacks.{name}", {"running", "down", "mcp_config", "slots"})
         if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
             raise _bad(f"stacks.{name}: use letters, digits, _ and - in a stack name")
-        config.stacks[name] = {
-            "running": _string(entry.get("running"), f"stacks.{name}.running"),
-            "down": _string(entry.get("down", "stop it"), f"stacks.{name}.down"),
-        }
+        if "slots" in entry:
+            if "running" in entry or "down" in entry:
+                raise _bad(f"stacks.{name}: a counted pool has slots, with no running or down")
+            config.stacks[name] = {"slots": _count(entry["slots"], f"stacks.{name}.slots")}
+        else:
+            config.stacks[name] = {
+                "running": _string(entry.get("running"), f"stacks.{name}.running"),
+                "down": _string(entry.get("down", "stop it"), f"stacks.{name}.down"),
+            }
         if "mcp_config" in entry:
             path = _string(entry["mcp_config"], f"stacks.{name}.mcp_config")
             config.stacks[name]["mcp_config"] = path

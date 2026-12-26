@@ -1,6 +1,12 @@
+import sys
 import unittest
 
-from support import SpecRun
+from support import ROOT, SpecRun
+
+sys.path.insert(0, str(ROOT / "lib"))
+
+from spec_factory import config  # noqa: E402
+from spec_factory.common import Refusal  # noqa: E402
 
 
 class Config(unittest.TestCase):
@@ -38,6 +44,19 @@ class Config(unittest.TestCase):
         self.assertIn("sensitive.build_model", self.refusal(gate + "[sensitive]\nbuild_model = 1\n"))
         self.assertIn("stacks.db.mcp_config",
                       self.refusal(gate + '[stacks.db]\nrunning = "true"\nmcp_config = 1\n'))
+
+    def test_drain_and_pool_settings_are_checked(self):
+        gate = '[gate]\ncommands=["true"]\n'
+        parsed = config.parse(gate)
+        self.assertEqual((parsed.drain_coordinators, parsed.drain_serial, parsed.drain_usage_limit),
+                         (3, [], 85))
+        self.assertEqual(config.parse(gate + '[stacks.db]\nslots = 2\n').stacks,
+                         {"db": {"slots": 2}})
+        for bad in ['[drain]\ncoordinators = 0\n', '[drain]\ncoordinators = true\n',
+                    '[drain]\nusage_limit = 101\n', '[drain]\nserial = "db/**"\n',
+                    '[stacks.db]\nslots = 0\n', '[stacks.db]\nslots = 2\nrunning = "true"\n']:
+            with self.subTest(bad), self.assertRaises(Refusal):
+                config.parse(gate + bad)
 
     def test_broken_toml_is_refused(self):
         self.assertIn("factory.toml", self.refusal("[gate\n"))

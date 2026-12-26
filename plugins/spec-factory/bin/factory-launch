@@ -2,12 +2,14 @@
 """factory-launch <name> --branch <branch> --base <ref> --model <tier> --brief <file>
     [--effort <level>] [--prompt <text>] [--permission-mode <mode>] [--stack <name>]
     [--no-worker-settings]
+factory-launch <name> --in-place --model <tier> --brief <file> [...]
 
 Make the worker's worktree from <ref> in the Herdr app's checkout directory, copy and set up
 what the repo's config lists, start Claude in a new space, and wait for its first turn.
 `--prompt` is typed input, such as `/mattpocock-skills:implement #12`, and the brief then goes
 into the system prompt. Without it the brief is the launch prompt. `--stack` limits the worker's
-MCP servers to the ones that stack's `mcp_config` names. Prints one JSON line with the
+MCP servers to the ones that stack's `mcp_config` names. `--in-place` starts in the main checkout,
+with no worktree and no setup, for a coordinator, which edits nothing there. Prints one JSON line with the
 terminal address. Exit status: 2 refused, 3 a person must answer a prompt, 4 the worktree is not
 ready, 5 the worker did not start, 6 no turn was reported.
 
@@ -28,8 +30,9 @@ from spec_factory import cli, common, config, launch  # noqa: E402
 def command():
     parser = argparse.ArgumentParser(prog="factory-launch")
     parser.add_argument("name")
-    parser.add_argument("--branch", required=True)
-    parser.add_argument("--base", required=True)
+    parser.add_argument("--branch")
+    parser.add_argument("--base")
+    parser.add_argument("--in-place", action="store_true")
     parser.add_argument("--model", required=True)
     parser.add_argument("--brief", required=True)
     parser.add_argument("--effort")
@@ -38,6 +41,10 @@ def command():
     parser.add_argument("--stack")
     parser.add_argument("--no-worker-settings", action="store_true")
     args = parser.parse_args()
+    if args.in_place and (args.branch or args.base):
+        parser.error("--in-place takes no --branch or --base")
+    if not args.in_place and not (args.branch and args.base):
+        parser.error("name --branch and --base, or pass --in-place")
 
     repo = launch.main_checkout(common.require_worktree("."))
     settings = config.load(repo)
@@ -46,10 +53,13 @@ def command():
         launch.read_brief(args.brief), args.model, effort=args.effort, prompt=args.prompt,
         permission_mode=args.permission_mode, settings=not args.no_worker_settings,
         servers=launch.stack_servers(repo, settings, args.stack))
-    directory = launch.worktrees_root() / repo.name / args.branch.replace("/", "-")
-    launch.require_free(directory, terminals)
-    launch.add_worktree(repo, directory, args.branch, args.base)
-    launch.prepare(repo, directory, settings)
+    if args.in_place:
+        directory = repo
+    else:
+        directory = launch.worktrees_root() / repo.name / args.branch.replace("/", "-")
+        launch.require_free(directory, terminals)
+        launch.add_worktree(repo, directory, args.branch, args.base)
+        launch.prepare(repo, directory, settings)
     address, space = launch.start(args.name, directory, argv)
     status, seen = launch.confirm(address)
     if status:

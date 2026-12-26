@@ -58,9 +58,32 @@ Workers can start with fewer plugins and connectors than your own sessions. Copy
 |---|---|
 | A whole spec as one pull request | `spec-factory:implement-spec-run` |
 | Several tickets as their own pull requests | `spec-factory:orchestrate-tickets` |
+| Every approved spec, over days | `/spec-factory:drain` |
 | The low-risk backlog, without a plan approval | `/spec-factory:backlog-sweep` |
 | Workers in Herdr, for anything else | `spec-factory:herdr-orchestrate` |
 | A new repository's config | `/spec-factory:repo-setup` |
+
+### Drain
+
+`/spec-factory:drain` works through the backlog while you are away. Start it in a Herdr terminal in
+the main checkout, on Sonnet and in auto mode. It starts a coordinator for each spec labelled
+`ready-for-agent`, follows GitHub's blocked-by edges, looks after the PRs it opened, and stops when
+nothing approved is left. You answer parked questions (reply, then put `ready-for-agent` back) and
+merge the PRs. After a reboot or crash, start it again.
+
+Its limits are `[drain]` and the counted pools in [`factory.toml`](docs/config.md#drain). For
+notifications on your phone, turn on Remote Control and push notifications. For the usage limit,
+have your statusline script save the numbers Claude Code gives it, where `$input` is its standard
+input:
+
+```sh
+limits=$(printf '%s' "$input" | jq -c '.rate_limits // empty')
+dir=${XDG_STATE_HOME:-$HOME/.local/state}/spec-factory
+[ -n "$limits" ] && mkdir -p "$dir" && printf '%s\n' "$limits" > "$dir/usage.json"
+```
+
+A coordinator waits out a 5-hour limit by itself. Workers and worktrees stay after their PRs merge,
+so clear them out now and then: a long drain collects many.
 
 ### The backlog lane
 
@@ -89,7 +112,7 @@ have merged.
 | `factory-gate` | Runs the repo's checks and records the results | A record proves a command passed; a comment does not |
 | `factory-verify` | Checks a worker's branch, comment and PR | The coordinator must not take a worker's word |
 | `factory-merge` | Verifies and lands a worker | The commit that lands must be the commit that was checked |
-| `factory-stack` | Leases a shared local stack in order | Concurrent workers need a real lock |
+| `factory-stack` | Leases a shared local stack or pool slot in order | Concurrent workers need a real lock |
 
 [More on each command](docs/scripts.md), including what the checks do not protect against.
 

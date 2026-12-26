@@ -70,6 +70,25 @@ class Launch(unittest.TestCase):
         out = json.loads(done.stdout.splitlines()[-1])
         self.assertEqual((out["address"], out["dir"]), ("t9", str(self.dir)))
 
+    def test_in_place_starts_in_the_main_checkout_with_no_worktree_or_setup(self):
+        r = self.run_
+        done = r.run("factory-launch", "coord-3", "--in-place", "--model", "sonnet",
+                     "--brief", self.brief,
+                     env={"HC_TERMINAL_ID": "t1", "SHELL": "/bin/bash",
+                          "FACTORY_LAUNCH_POLL_SECONDS": "0.01"})
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        argv = self.hc_run()
+        self.assertEqual(argv[argv.index("--cwd") + 1], str(r.main))
+        self.assertFalse((r.main / "setup-ran").exists())
+        self.assertFalse(self.home.joinpath(".herdr").exists())
+
+    def test_in_place_takes_no_branch_and_a_worker_needs_one(self):
+        self.assertEqual(self.launch("--in-place").returncode, 2)
+        done = self.run_.run("factory-launch", "ticket-3", "--model", "sonnet",
+                             "--brief", self.brief, env={"HC_TERMINAL_ID": "t1"})
+        self.assertEqual(done.returncode, 2)
+        self.assertIsNone(self.hc_run())
+
     def test_with_no_prompt_the_brief_is_the_launch_prompt(self):
         self.assertEqual(self.launch().returncode, 0)
         self.assertEqual(self.claude_argv(), ["claude", "--model", "sonnet", self.brief.read_text()])
