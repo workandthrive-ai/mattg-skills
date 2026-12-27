@@ -3,6 +3,11 @@
 These apply to `implement-spec-run`, `orchestrate-tickets` and `backlog-sweep`. The repo's own rules are in
 `docs/agents/orchestration.md` when it has one, and they add to these.
 
+## Unattended runs
+
+With `unattended` in the arguments, or under `drain`, read [`unattended.md`](unattended.md) before
+anything else. It replaces plan approval and every question to the human.
+
 ## Before anything
 
 - `git fetch origin`. The commands read `.claude/factory.toml` from the remote default branch.
@@ -55,6 +60,10 @@ Stack-touching workers queue with `factory-stack`; the brief carries the lines. 
 `--stack <name>`, its review session too, so it gets only the MCP servers the config names for that
 stack. Start the next one only when the queue or the blocked-by edges allow. Only the human runs
 `factory-stack drop`.
+
+A stack with `slots` is a counted pool shared by every run of the repo. Each session takes a slot
+around any command that uses it, its `factory-gate` runs included, the coordinator's too:
+`factory-stack -s <pool> wait <name>` before, `release <name>` after. Put those lines in the brief.
 
 ## Questions from workers
 

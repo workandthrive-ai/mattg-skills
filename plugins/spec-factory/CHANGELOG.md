@@ -4,6 +4,12 @@ The plugin has no version numbers. Every commit on `main` is a release.
 
 ## 2026-12-26
 
+- The `drain` skill works through approved specs unattended, one coordinator per spec, and
+  `implement-spec-run` and `orchestrate-tickets` take `unattended`.
+- `factory-stack` has counted pools (`slots`), `factory.toml` has a `[drain]` table, and
+  `factory-launch` has `--in-place`. **Update the plugin on every machine before a repo adds
+  `slots` or `[drain]`**: an older plugin refuses them.
+
 - The review brief no longer says to fix everything the review finds. The session fixes what the
   checks found, and a finding that names a wrong result, a missing requirement or a broken written
   rule. It lists the others and leaves the code alone. The review of a whole spec sends its fix

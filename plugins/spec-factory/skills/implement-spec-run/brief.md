@@ -18,6 +18,9 @@ your final message. -->
 The human approved this run's plan, which covers this ticket: design approval is already given. A
 change the repo's rules escalate to the human, such as to architecture or a schema, is still a
 question.
+<!-- An unattended run: replace the block above. -->
+The human approved the spec, which covers this ticket and each architecture or schema change the
+spec describes. A change it does not describe is a question.
 <!-- A backlog ticket. -->
 The human labelled this ticket for the backlog lane, which needs no design approval. If the work
 turns out to reach a sensitive area or to need a decision, stop and ask.

@@ -23,6 +23,9 @@ Herdr space with the model, effort, brief and worker settings, and waits for the
 Why a script: a wrong flag order or a dropped flag changes the model or the cost without any
 error.
 
+`--in-place` starts the session in the main checkout with no worktree or setup. `drain` starts its
+coordinators that way, since they edit nothing.
+
 `--stack <name>` limits the worker to the MCP servers that stack's `mcp_config` names.
 
 A brief that still holds `[[FILL` or an HTML comment is refused. A worker that sits at a prompt,
@@ -62,7 +65,9 @@ Why a script: the commit that lands must be the commit that was checked.
 
 ## `factory-stack`
 
-A first-in, first-out lease on a local stack that the config describes.
+A first-in, first-out lease on a local stack that the config describes. A stack with `slots` is a
+counted pool: that many names hold it at once, and `--all` takes every slot, for a timed run that
+needs a quiet machine. Nothing behind an `--all` waiter is granted before it releases.
 
 Why a script: concurrent workers need a real lock. Two sessions that each wait for the stack to
 go down both start the moment its holder tears down between reruns.

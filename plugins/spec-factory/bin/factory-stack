@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""factory-stack [-s <stack>] <join|wait|release|drop|status> [name]
+"""factory-stack [-s <stack>] <join|wait|release|drop|status> [name] [--all]
 
 join NAME     take a place in the queue; a second join keeps it
-wait NAME     block until NAME heads the queue and the stack is down, then print "granted"
-release NAME  hand the lease on; only the holder can, and only once the stack is down
+wait NAME     block until NAME holds the stack or a slot of the pool, then print "granted"
+release NAME  hand the lease on; only a holder can, and a stack only once it is down
 drop NAME     remove NAME from the queue (a person's call, for a dead holder)
 status        print the queue and what is running
 
 Stacks are the `[stacks.<name>]` tables of the repo's config. `-s` may be left out when there
-is only one.
+is only one. A table with `slots` is a counted pool, and `--all` on join or wait takes every
+slot of it.
 
 Why a script: concurrent workers need a real lock. Two sessions that each wait for the stack to
 go down both start the moment its holder tears down between reruns.
@@ -28,6 +29,7 @@ def command():
     parser.add_argument("-s", "--stack")
     parser.add_argument("action", choices=["join", "wait", "release", "drop", "status"])
     parser.add_argument("name", nargs="?")
+    parser.add_argument("--all", action="store_true")
     args = parser.parse_args()
     if args.action != "status" and not args.name:
         parser.error(f"{args.action} needs a name")
@@ -38,8 +40,12 @@ def command():
     if chosen not in stacks:
         parser.error(f"name a stack with -s: {', '.join(stacks) or 'the config has none'}")
     lease = stack.Lease(cwd, chosen, stacks[chosen], settings.shell_prefix)
+    if args.all and args.action not in ("join", "wait"):
+        parser.error("--all goes with join or wait")
     if args.action == "join":
-        print(f"{args.name} is #{lease.join(args.name)} in the {chosen} queue")
+        print(f"{args.name} is #{lease.join(args.name, args.all)} in the {chosen} queue")
+    elif args.action == "wait":
+        lease.wait(args.name, args.all)
     elif args.action == "status":
         lease.status()
     else:

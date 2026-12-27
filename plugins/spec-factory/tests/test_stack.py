@@ -84,5 +84,46 @@ class Stack(unittest.TestCase):
         self.assertEqual(self.stack("-s", "prod", "join", "a").returncode, 2)
 
 
+class Pool(unittest.TestCase):
+    def setUp(self):
+        self.run_ = SpecRun()
+        self.addCleanup(self.run_.cleanup)
+        self.run_.set_config('[gate]\ncommands=["true"]\n[stacks.db]\nslots = 2\n')
+
+    def stack(self, *args):
+        return self.run_.run("factory-stack", *args, env={"FACTORY_STACK_POLL_SECONDS": "0.05"})
+
+    def state(self):
+        return self.stack("status").stdout.splitlines()[1:]
+
+    def test_as_many_names_as_slots_hold_the_pool(self):
+        for name in "abc":
+            self.stack("join", name)
+        self.assertEqual(self.state(), ["1. a holds", "2. b holds", "3. c waits"])
+        self.assertEqual(self.stack("release", "c").returncode, 1)
+        self.assertEqual(self.stack("release", "b").returncode, 0)
+        self.assertIn("granted: c", self.stack("wait", "c").stdout)
+
+    def test_every_slot_waits_for_the_holders_and_holds_back_those_behind(self):
+        self.stack("join", "a")
+        self.stack("join", "timed", "--all")
+        self.stack("join", "b")
+        self.assertEqual(self.state(),
+                         ["1. a holds", "2. timed (every slot) waits", "3. b waits"])
+        self.stack("release", "a")
+        self.assertEqual(self.state(), ["1. timed (every slot) holds", "2. b waits"])
+        self.assertIn("granted: timed", self.stack("wait", "timed", "--all").stdout)
+        self.stack("release", "timed")
+        self.assertEqual(self.state(), ["1. b holds"])
+
+    def test_a_holder_of_one_slot_cannot_ask_for_every_slot(self):
+        self.stack("join", "a")
+        self.assertEqual(self.stack("join", "a", "--all").returncode, 1)
+
+    def test_an_exclusive_stack_has_no_every_slot(self):
+        self.run_.set_config('[gate]\ncommands=["true"]\n[stacks.db]\nrunning = "true"\n')
+        self.assertEqual(self.stack("join", "a", "--all").returncode, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

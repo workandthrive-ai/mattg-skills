@@ -1,7 +1,9 @@
-"""A first-in, first-out lease on a local stack that only one worktree can use at a time.
+"""A first-in, first-out lease on a shared local resource.
 
-The head of a stack's queue holds it. The queue is one file per clone URL on this machine, so
-every worktree and clone of a repo reads the same one.
+A stack with a `running` probe has one holder, the head of its queue, and only once the stack is
+down. A stack with `slots` is a counted pool: the first `slots` names hold it. A name queued for
+every slot holds it alone, and nothing behind it is granted until it releases. The queue is one
+file per clone URL on this machine, so every worktree and clone of a repo reads the same one.
 """
 
 import fcntl
@@ -27,10 +29,23 @@ def _repo_key(url):
     return f"{remote[1]}/{remote[2].strip('/')}".lower()
 
 
+# A queue line is a name, followed by this when the name wants every slot of a pool.
+ALL = "\tall"
+
+
+def _name(entry):
+    return entry.removesuffix(ALL)
+
+
+def _place(queue, who):
+    return next((place for place, entry in enumerate(queue) if _name(entry) == who), None)
+
+
 class Lease:
     def __init__(self, cwd, name, stack, shell_prefix):
         self.cwd, self.name, self.stack, self.shell_prefix = cwd, name, stack, shell_prefix
         self.shown_probe_error = None
+        self.slots = stack.get("slots")
         origin = git(cwd, "remote", "get-url", "origin", check=False)
         key = _repo_key(origin.stdout.strip()) if origin.returncode == 0 else str(common_dir(cwd))
         label = key.rsplit("/", 1)[-1]
@@ -79,22 +94,43 @@ class Lease:
             self.shown_probe_error = text
             print(text, file=sys.stderr, flush=True)
 
-    def join(self, who):
-        with self.locked() as queue:
-            if who not in queue:
-                queue.append(who)
-                self.log(f"join {who}")
-            return queue.index(who) + 1
+    def holds(self, queue, who):
+        place = _place(queue, who)
+        if place is None:
+            return False
+        if self.slots is None:
+            return place == 0
+        if queue[place].endswith(ALL):
+            return place == 0
+        return place < self.slots and not any(entry.endswith(ALL) for entry in queue[:place])
 
-    def wait(self, who):
-        self.join(who)
+    def join(self, who, every=False):
+        if every and self.slots is None:
+            raise Refusal(2, f"--all takes every slot of a counted pool, and {self.name} has none")
+        with self.locked() as queue:
+            place = _place(queue, who)
+            if place is None:
+                queue.append(who + ALL if every else who)
+                self.log(f"join {who}" + (" all" if every else ""))
+                return len(queue)
+            if every and not queue[place].endswith(ALL):
+                raise Refusal(1, f"{who} already has one place in the {self.name} queue: release "
+                                 "it before asking for every slot")
+            return place + 1
+
+    def wait(self, who, every=False):
+        self.join(who, every)
         poll = float(os.environ.get("FACTORY_STACK_POLL_SECONDS", "10"))
         warned = False
         while True:
             queue = self.queue()
-            if who not in queue:
+            if _place(queue, who) is None:
                 raise Refusal(1, f"{who} was dropped from the {self.name} queue: not granted")
-            if queue[0] == who:
+            if self.holds(queue, who):
+                if self.slots is not None:
+                    self.log(f"grant {who}")
+                    print(f"granted: {who} holds the {self.name} pool")
+                    return
                 running = self.running()
                 if running is None and not warned:
                     print(f"cannot tell whether the {self.name} stack is up, still waiting",
@@ -107,6 +143,14 @@ class Lease:
             time.sleep(poll)
 
     def release(self, who):
+        if self.slots is not None:
+            with self.locked() as queue:
+                if not self.holds(queue, who):
+                    raise Refusal(1, f"{who} holds no slot of the {self.name} pool")
+                queue.pop(_place(queue, who))
+                self.log(f"release {who}")
+                print(f"released a slot of the {self.name} pool")
+            return
         running = self.running()
         if running is None:
             raise Refusal(1, f"refusing: cannot tell whether the {self.name} stack is down")
@@ -123,10 +167,18 @@ class Lease:
 
     def drop(self, who):
         with self.locked() as queue:
-            queue[:] = [waiter for waiter in queue if waiter != who]
+            queue[:] = [entry for entry in queue if _name(entry) != who]
             self.log(f"drop {who}")
 
     def status(self):
+        if self.slots is not None:
+            queue = self.queue()
+            print(f"{self.name} pool, {self.slots} slots:")
+            for place, entry in enumerate(queue, 1):
+                who = _name(entry)
+                print(f"{place}. {who}" + (" (every slot)" if entry.endswith(ALL) else "") +
+                      (" holds" if self.holds(queue, who) else " waits"))
+            return
         print(f"{self.name} queue (the first name holds the lease):")
         for place, who in enumerate(self.queue(), 1):
             print(f"{place}. {who}")

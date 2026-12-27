@@ -21,7 +21,8 @@ all five and the frontier (tickets with no open blocker) is known.
 
 Print one table: ticket, edges, stack, model, effort, and the integration branch name
 `feat/<spec-slug>`. Under it, list each ticket you propose to split, with its parts, and say how
-many workers run at once. Wait for the human's approval before creating anything.
+many workers run at once. Wait for the human's approval before creating anything. An unattended run
+goes on without it, as [`unattended.md`](unattended.md) says.
 
 ## 3. Create the integration branch
 

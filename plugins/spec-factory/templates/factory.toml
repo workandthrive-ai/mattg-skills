@@ -49,6 +49,16 @@ push = true
 # when_changed = "**/*.test.ts"
 # comment_must_include = "falsifiability"
 
+# What `drain` may do at once. Every key has this default.
+# [drain]
+# coordinators = 3
+# serial = ["db/migrations/**"]  # two specs that change these files run one after the other
+# usage_limit = 85  # start nothing new past this percentage of the 7-day usage window
+
+# A counted pool: at most this many sessions at once.
+# [stacks.db]
+# slots = 2
+
 # A local stack that one worktree at a time can use, leased with `factory-stack`.
 # [stacks.test]
 # running = "docker ps -q --filter label=com.docker.compose.project=example-test"

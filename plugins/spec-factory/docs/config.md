@@ -117,9 +117,22 @@ line when the ticket gets a review of its own. Each `[[evidence]]` table adds on
 ## `[stacks.<name>]`
 
 A stack is a local service, such as a database in containers, that one worktree at a time can use.
+A stack with `slots` is instead a counted pool, for work that several sessions can do at once but
+not without limit.
 
 | Key | Type | Meaning |
 |---|---|---|
+| `slots` | whole number | Makes a counted pool: this many sessions hold it at once. No `running` or `down` |
 | `running` | command | Prints one line for each thing that is up, and nothing when the stack is down. A non-zero exit means unknown, which is never read as down |
 | `down` | string, optional | The command to name when a release is refused |
 | `mcp_config` | path, optional | A committed MCP config file. `factory-launch --stack <name>` starts the worker with its servers and no others, read from the default branch |
+
+## `[drain]`
+
+What the `drain` skill may do at once. The table is optional.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `coordinators` | whole number, default `3` | The most coordinator sessions live at once |
+| `serial` | list of globs, default none | Two specs that change these files run one after the other, such as migration files |
+| `usage_limit` | 1 to 100, default `85` | `drain` starts nothing new past this percentage of the 7-day usage window |

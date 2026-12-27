@@ -6,8 +6,9 @@ those live in each repository's config.
 ## Backends
 
 - Runs a person watches use the Herdr app. There is no second backend.
-- The one unattended job in the plugin is the backlog lane. Your scheduler starts it in a Herdr
-  terminal. Other unattended jobs run headless `claude` and are outside this plugin.
+- The plugin has two unattended jobs, both in Herdr terminals: the backlog lane, which your
+  scheduler starts, and `drain`, which you start. Jobs that run headless `claude` are outside this
+  plugin.
 
 ## The loop
 
@@ -30,6 +31,26 @@ those live in each repository's config.
 - One lease command orders the use of a shared stack.
 - Findings outside a ticket go in its issue comment, with the `has-followups` label.
 - Branches are `fix/`, `feat/` or `chore/`.
+
+## Drain
+
+- GitHub is the only tracker. `drain` keeps no plan page or board: order is the native blocked-by
+  edges, and status is the issues and PRs.
+- `ready-for-agent` on a spec is the approval to build it, plan and described schema changes
+  included. `to-spec` applies the label when it publishes, so publishing approves. A second label
+  was rejected, to work with `mattpocock-skills` as it is.
+- One drain session starts a coordinator per spec. One session supervising every worker would fill
+  its context within a day.
+- A question parks: a comment, and `needs-info` in place of `ready-for-agent`. Drain's sessions
+  comment as the user, so a reply cannot be told apart by its author. The label change can.
+- A session-wide cap cannot be an instruction when coordinators launch on their own, so the shared
+  limit is a counted pool in `factory-stack`.
+- Stacking goes one spec deep. It takes the wait for each merge off the longest chain and keeps a
+  review fix to one branch above it. The stacked branch merges the default branch after a squash
+  merge, so nothing is force-pushed.
+- `drain` never merges into the default branch and never answers a permission dialog.
+- Usage is read from a file the user's statusline writes, the one place Claude Code gives it.
+- A restart is by hand. `drain` rebuilds from GitHub, `hc ls` and its state file.
 
 ## The plugin
 
